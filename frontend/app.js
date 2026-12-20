@@ -94,7 +94,10 @@ async function runRound(prompt, drawModel, guessModel, drawStep, guessStep) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt, model: drawModel }),
   });
-  if (!drawRes.ok) throw new Error(`draw failed (${drawRes.status})`);
+  if (!drawRes.ok) {
+    const errBody = await drawRes.json().catch(() => ({}));
+    throw new Error(errBody.detail || `draw failed (${drawRes.status})`);
+  }
   const { strokes } = await drawRes.json();
 
   setStatus("");

@@ -53,17 +53,23 @@ class DrawRequest(BaseModel):
     model: str="custom model"
 
 class DrawResponse(BaseModel):
-    strokes: list[Stroke] = Field(min_length=1, max_length=30)
+    strokes: list[Stroke] = Field(min_length=1, max_length=60)
 
 class GuessRequest(BaseModel):
     image_base64: str
     model: str = "custom_model"
 
 SYSTEM_PROMPT = """
-Draw the user's prompt on a 500x500 canvas.
+Draw the user's prompt as a clear, funny, recognizable MS Paint doodle on a 500x500 canvas.
 Reply ONLY with raw JSON (no markdown, no backticks, no explanation).
-Use 8 to 25 strokes of type "circle", "line", or "path".
-Use flat hex colors (e.g. "#000000", "#ff8800") and NO text/letters.
+
+Guidelines:
+- Use 16 to 32 strokes of type "circle", "line", or "path".
+- Layer strokes back-to-front: ground/background details first, then main bodies, then outlines, limbs, props, and finally small facial details (white eyes with black pupils, eyebrows, mouth, whiskers, buttons, etc.).
+- Keep the main subject large and centered (roughly within x: 60..440, y: 60..440).
+- Use distinct, flat hex colors (e.g. "#000000", "#ff8800", "#3b82f6", "#ef4444", "#22c55e", "#facc15", "#ffffff") with dark "#000000" outlines (strokeWidth 2 to 4).
+- Draw recognizable shapes, NOT just 2 blobs. Add props, motion lines, and clear silhouettes.
+- NO text, letters, or numbers.
 
 Schema:
 {
@@ -90,20 +96,23 @@ def strip_response(text:str) -> str:
 
 @app.post("/draw")
 def draw(req: DrawRequest):
-    completion = client.chat.completions.create(
-        model=req.model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": req.prompt},
-        ],
-        temperature=0.7,
-    )
-    raw = completion.choices[0].message.content or ""
-    cleaned = strip_response(raw)
-    try:
-        return DrawResponse.model_validate_json(cleaned)
-    except ValidationError as e:
-        raise HTTPException(status_code=502, detail=f"Invalid stroke JSON: {e.errors()}")
+    last_error = None
+    for _ in range(2):
+        completion = client.chat.completions.create(
+            model=req.model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": req.prompt},
+            ],
+            temperature=0.7,
+        )
+        raw = completion.choices[0].message.content or ""
+        cleaned = strip_response(raw)
+        try:
+            return DrawResponse.model_validate_json(cleaned)
+        except ValidationError as e:
+            last_error = e.errors()
+    raise HTTPException(status_code=502, detail=f"Invalid stroke JSON: {last_error}")
 
 @app.post("/guess")
 def guess(req: GuessRequest):
