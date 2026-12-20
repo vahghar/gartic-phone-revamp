@@ -1,0 +1,10 @@
+[project]
+name = "ai-gartic-phone"
+version = "0.1.0"
+description = "gartic phone but played by llms"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.168.3",
+    "groq>=1.7.0",
+    "python-dotenv>=1.2.4",
+]

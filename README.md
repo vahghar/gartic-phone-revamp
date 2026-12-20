@@ -1,0 +1,1 @@
+You type in a model and llms play gartic phone using that prompt, you just see like a cukc
